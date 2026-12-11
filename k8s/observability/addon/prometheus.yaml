@@ -1,0 +1,61 @@
+# Optional add-on. Prometheus stores metrics; here it RECEIVES them over OTLP from the collector
+# (no scrape config needed). ADK's GenAI metrics (tokens, LLM and tool latency) land here.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: observability
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 30s
+    otlp:
+      promote_resource_attributes: [service.name]   # becomes the `service_name` label
+    storage:
+      tsdb:
+        out_of_order_time_window: 30m
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: observability
+  labels: {app: prometheus}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: prometheus}
+  template:
+    metadata:
+      labels: {app: prometheus}
+    spec:
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.17.0
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --web.enable-otlp-receiver          # accept OTLP on /api/v1/otlp/v1/metrics
+            - --storage.tsdb.retention.time=6h
+          ports:
+            - containerPort: 9090
+          readinessProbe:
+            httpGet: {path: /-/ready, port: 9090}
+            periodSeconds: 5
+          resources:
+            requests: {memory: 96Mi, cpu: 25m}
+            limits: {memory: 384Mi}
+          volumeMounts:
+            - {name: config, mountPath: /etc/prometheus}
+      volumes:
+        - name: config
+          configMap: {name: prometheus-config}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: observability
+spec:
+  selector: {app: prometheus}
+  ports:
+    - {port: 9090, targetPort: 9090}

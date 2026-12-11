@@ -8,3 +8,5 @@ nodes:
       - {containerPort: 30800, hostPort: 8000, listenAddress: "127.0.0.1"}   # campus-agent UI
       - {containerPort: 30880, hostPort: 8080, listenAddress: "127.0.0.1"}   # incident board
       - {containerPort: 30882, hostPort: 8082, listenAddress: "127.0.0.1"}   # kagent UI
+      - {containerPort: 30686, hostPort: 16686, listenAddress: "127.0.0.1"}  # Jaeger UI
+      - {containerPort: 30300, hostPort: 3000, listenAddress: "127.0.0.1"}   # Grafana (optional add-on)

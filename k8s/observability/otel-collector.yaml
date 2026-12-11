@@ -1,0 +1,89 @@
+# The OpenTelemetry Collector: the one address every service sends its telemetry to.
+#   apps --OTLP--> otel-collector.observability:4318 (HTTP) or :4317 (gRPC) --> Jaeger (traces)
+# Swapping a backend (Jaeger -> Tempo, Honeycomb, Datadog...) means editing this file only, never the apps.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-collector-config
+  namespace: observability
+data:
+  config.yaml: |
+    receivers:
+      otlp:                              # the apps push traces, metrics and logs here
+        protocols:
+          grpc: {endpoint: 0.0.0.0:4317}
+          http: {endpoint: 0.0.0.0:4318}
+    processors:
+      memory_limiter: {check_interval: 1s, limit_mib: 100}   # drop data instead of getting OOMKilled
+      batch: {}                                             # send in batches, not one span at a time
+    exporters:
+      debug: {verbosity: basic}          # prints a one-line summary per batch in the collector's log
+      otlp_grpc/jaeger:
+        endpoint: jaeger.observability:4317
+        tls: {insecure: true}
+    extensions:
+      health_check: {endpoint: 0.0.0.0:13133}
+    service:
+      extensions: [health_check]
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [memory_limiter, batch]
+          # [M2] export traces to Jaeger (the otlp_grpc/jaeger exporter above) instead of the debug log
+          exporters: [otlp_grpc/jaeger]
+        # Metrics and logs are accepted but only counted in the collector's log.
+        # The optional Grafana add-on (k8s/observability/addon/) sends them to Prometheus and Loki.
+        metrics:
+          receivers: [otlp]
+          processors: [memory_limiter, batch]
+          exporters: [debug]
+        logs:
+          receivers: [otlp]
+          processors: [memory_limiter, batch]
+          exporters: [debug]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: otel-collector
+  namespace: observability
+  labels: {app: otel-collector}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: otel-collector}
+  template:
+    metadata:
+      labels: {app: otel-collector}
+      annotations:
+        config-version: "1"              # bump (or rollout restart) to reload the config
+    spec:
+      containers:
+        - name: otel-collector
+          image: otel/opentelemetry-collector:0.167.0
+          args: ["--config=/etc/otelcol/config.yaml"]
+          ports:
+            - {name: otlp-grpc, containerPort: 4317}
+            - {name: otlp-http, containerPort: 4318}
+          readinessProbe:
+            httpGet: {path: /, port: 13133}
+            periodSeconds: 5
+          resources:
+            requests: {memory: 64Mi, cpu: 25m}
+            limits: {memory: 160Mi}
+          volumeMounts:
+            - {name: config, mountPath: /etc/otelcol}
+      volumes:
+        - name: config
+          configMap: {name: otel-collector-config}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: otel-collector
+  namespace: observability
+spec:
+  selector: {app: otel-collector}
+  ports:
+    - {name: otlp-grpc, port: 4317, targetPort: 4317}
+    - {name: otlp-http, port: 4318, targetPort: 4318}

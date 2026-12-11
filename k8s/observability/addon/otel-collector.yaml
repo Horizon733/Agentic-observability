@@ -1,0 +1,48 @@
+# Optional add-on: the collector config with metrics -> Prometheus and logs -> Loki.
+# It REPLACES the ConfigMap from ../otel-collector.yaml (same name). Traces still go to Jaeger.
+# scripts/addon-grafana.sh applies it; scripts/addon-grafana.sh --remove puts the base config back.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-collector-config
+  namespace: observability
+data:
+  config.yaml: |
+    receivers:
+      otlp:                              # the apps push traces, metrics and logs here
+        protocols:
+          grpc: {endpoint: 0.0.0.0:4317}
+          http: {endpoint: 0.0.0.0:4318}
+    processors:
+      memory_limiter: {check_interval: 1s, limit_mib: 100}   # drop data instead of getting OOMKilled
+      batch: {}                                             # send in batches, not one span at a time
+    exporters:
+      debug: {verbosity: basic}          # prints a one-line summary per batch in the collector's log
+      otlp_grpc/jaeger:
+        endpoint: jaeger.observability:4317
+        tls: {insecure: true}
+      otlp_http/prometheus:              # Prometheus's OTLP receiver (--web.enable-otlp-receiver)
+        endpoint: http://prometheus.observability:9090/api/v1/otlp
+        tls: {insecure: true}
+      otlp_http/loki:                    # Loki's native OTLP endpoint
+        endpoint: http://loki.observability:3100/otlp
+        tls: {insecure: true}
+    extensions:
+      health_check: {endpoint: 0.0.0.0:13133}
+    service:
+      extensions: [health_check]
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [memory_limiter, batch]
+          exporters: [otlp_grpc/jaeger]
+        metrics:
+          receivers: [otlp]
+          processors: [memory_limiter, batch]
+          # [M5] send metrics to Prometheus (otlp_http/prometheus)
+          exporters: [otlp_http/prometheus]
+        logs:
+          receivers: [otlp]
+          processors: [memory_limiter, batch]
+          # [M5] send logs to Loki (otlp_http/loki)
+          exporters: [otlp_http/loki]

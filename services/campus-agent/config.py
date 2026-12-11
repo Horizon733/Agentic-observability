@@ -6,6 +6,7 @@ import time
 
 import litellm
 from google.adk.models.lite_llm import LiteLlm
+from telemetry import trace_id
 
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "groq").lower()      # groq | gemini | openai | anthropic | ...
 LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-120b")
@@ -38,8 +39,8 @@ def report_error(code: str, friendly: str, **fields) -> None:
     key = f"{code}:{fields.get('dependency', '')}"
     if time.time() - _last_logged.get(key, 0) > 15:
         _last_logged[key] = time.time()
-        # [M5] log ONE structured line: code=X dependency=... target=... detail="..." (machines read this)
-        log.error('code=%s %s detail="%s"', code, pairs, detail)
+        # ONE structured line: code=X dependency=... target=... trace_id=... detail="..." (machines read this)
+        log.error('code=%s %s trace_id=%s detail="%s"', code, pairs, trace_id(), detail)
     errors = request_errors.get()
     if friendly and errors is not None and friendly not in errors:
         errors.append(friendly)
