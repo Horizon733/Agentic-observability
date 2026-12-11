@@ -4,8 +4,9 @@ An **AI helpdesk agent** for a fictional university, running on Kubernetes, watc
 agent: **agent-doctor**, built with [kagent](https://kagent.dev). Break the first agent and the
 second one finds the root cause and files an incident.
 
-The repo is also a step-by-step, hands-on project: see [WORKSHOP.md](WORKSHOP.md). Every milestone
-has a `step-N-start` and a `step-N-done` tag, plus `./scripts/check.sh N` to verify your work.
+Want to build it step by step? The hands-on version lives on the [`workshop`](https://github.com/Horizon733/Agentic-observability/tree/workshop) branch:
+see its WORKSHOP.md. Every milestone has a `step-N-start` and a `step-N-done` tag, plus
+`./scripts/check.sh N` to verify your work.
 
 > **Pune Demo University (PDU) is fictional.** All FAQs, fees, dates, emails and placement
 > numbers in `data/` are sample data. PDU is not affiliated with any real university.
@@ -144,7 +145,6 @@ k8s/kagent/                values.yaml (trimmed kagent install), model-config, i
 scripts/                   prereq-check, setup, prepull, break-N / fix-N, ask-doctor, reset, teardown,
                            check.sh N (milestone checks), redeploy.sh (rebuild + roll out one service)
 scripts/dev/               make-milestones.mjs (builds the step-N tags)
-WORKSHOP.md                the milestones, step by step
 docker-compose.yml         run the app without Kubernetes
 ```
 
