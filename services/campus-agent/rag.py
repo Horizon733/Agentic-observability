@@ -37,8 +37,8 @@ def search_faqs(query: str) -> dict:
         or {"error": "..."} if the knowledge base is unavailable.
     """
     try:
-        # TODO(M1): embed the question and ask Qdrant for the 4 nearest FAQs
-        raise NotImplementedError("TODO M1: query Qdrant in rag.search_faqs")
+        # [M1] embed the question and ask Qdrant for the 4 nearest FAQs
+        hits = qdrant.query_points(FAQ_COLLECTION, query=embed_query(query), limit=4).points
     except UnexpectedResponse as e:
         if e.status_code == 404:
             report_error("RAG_EMPTY", "My FAQ knowledge base is empty right now, so I can't look up PDU facts.",
@@ -56,5 +56,5 @@ def search_faqs(query: str) -> dict:
         report_error("RAG_EMPTY", "My FAQ knowledge base is empty right now, so I can't look up PDU facts.",
                      dependency="qdrant", collection=FAQ_COLLECTION, detail="0 points")
         return {"error": "The FAQ knowledge base is empty. Say you don't know."}
-    # TODO(M1): return category, question and answer of every hit (the LLM cites the category)
-    return {"results": []}
+    # [M1] return category, question and answer of every hit (the LLM cites the category)
+    return {"results": [{k: h.payload[k] for k in ("category", "question", "answer")} for h in hits]}
