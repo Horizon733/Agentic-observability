@@ -1,0 +1,23 @@
+# Embeds data/faqs.json into Qdrant collection pdu_faqs. Idempotent: safe to re-run.
+#   kubectl -n campus delete job seed-faqs --ignore-not-found && kubectl apply -f k8s/campus/seed-job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed-faqs
+  namespace: campus
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: seed
+          image: pdu/campus-agent:0.1.0      # reuses the campus-agent image (same embedding model)
+          imagePullPolicy: IfNotPresent
+          command: ["python", "seed.py"]
+          env:
+            - {name: QDRANT_URL, value: "http://qdrant.campus:6333"}
+          resources:
+            requests: {memory: 384Mi, cpu: 100m}
+            limits: {memory: 1Gi}

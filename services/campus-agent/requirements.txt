@@ -1,0 +1,9 @@
+google-adk[db]==2.16.1
+litellm==1.113.2
+mcp==2.3.0
+fastembed==0.9.1
+qdrant-client==1.20.1
+fastapi==0.167.0
+uvicorn==0.56.0
+aiosqlite==0.22.1
+httpx==0.29.0

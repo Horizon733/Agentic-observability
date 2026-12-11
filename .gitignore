@@ -1,0 +1,7 @@
+.env
+__pycache__/
+*.pyc
+*.db
+.venv/
+# the reference deck from another talk
+Agentic AI on Mobile using Edge Models.pptx

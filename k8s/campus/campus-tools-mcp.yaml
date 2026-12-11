@@ -1,0 +1,41 @@
+# MCP server with web_search + match_eligibility (streamable HTTP on :8001/mcp).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: campus-tools-mcp
+  namespace: campus
+  labels: {app: campus-tools-mcp}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}          # so a bad image really takes the tools down (scenario 2)
+  selector:
+    matchLabels: {app: campus-tools-mcp}
+  template:
+    metadata:
+      labels: {app: campus-tools-mcp}
+    spec:
+      containers:
+        - name: campus-tools-mcp
+          image: pdu/campus-tools-mcp:0.1.0
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: {name: campus-config}
+          ports:
+            - containerPort: 8001
+          readinessProbe:
+            httpGet: {path: /healthz, port: 8001}
+            periodSeconds: 5
+          resources:
+            requests: {memory: 64Mi, cpu: 25m}
+            limits: {memory: 192Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: campus-tools-mcp
+  namespace: campus
+spec:
+  selector: {app: campus-tools-mcp}
+  ports:
+    - port: 8001
+      targetPort: 8001

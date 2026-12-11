@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PDU Campus Helpdesk</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Warm earthy palette: terracotta, clay, sand, olive, umber */
+  :root {
+    --bg: #f6efe6; --panel: #fffaf4; --line: #e8dccb; --ink: #3b2a20; --muted: #8a7462;
+    --terra: #c4673f; --terra-dark: #a3512f; --clay: #e9cdb6; --sand: #f1e4d3;
+    --olive: #6f7d4a; --ochre: #d6a24a; --rust: #b23b2b;
+    --shadow: 0 1px 2px rgba(59,42,32,.06), 0 8px 24px rgba(59,42,32,.07);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Inter", "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--ink);
+         height: 100vh; display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; }
+  header { background: linear-gradient(120deg, #7a3f26, var(--terra) 60%, #d08a56); color: #fff8f0;
+           padding: 14px 22px; display: flex; align-items: center; gap: 16px; box-shadow: 0 4px 18px rgba(122,63,38,.25); }
+  header h1 { font-size: 18px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  .demo { background: rgba(255,248,240,.18); border: 1px solid rgba(255,248,240,.35); color: #fff8f0;
+          font-size: 11.5px; padding: 3px 10px; border-radius: 999px; font-weight: 600; backdrop-filter: blur(4px); }
+  .health { margin-left: auto; display: flex; gap: 8px; font-size: 12.5px; }
+  .health > span { background: rgba(255,248,240,.15); padding: 4px 10px; border-radius: 999px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #d9c7b5; margin-right: 6px; vertical-align: 0; }
+  .ok { background: #9fbf6a; box-shadow: 0 0 0 3px rgba(159,191,106,.3); } .bad { background: #ff7a5c; box-shadow: 0 0 0 3px rgba(255,122,92,.35); }
+  main { flex: 1; display: grid; grid-template-columns: 240px minmax(0, 1fr) minmax(300px, 390px); gap: 16px; padding: 16px; min-height: 0; }
+  @media (max-width: 1000px) { main { grid-template-columns: 200px minmax(0, 1fr); } main > section:last-child { grid-column: 1 / -1; max-height: 40vh; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; overflow: auto; box-shadow: var(--shadow); }
+  h2 { font-size: 11.5px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin: 6px 0 10px; font-weight: 700; }
+  .student { padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; margin-bottom: 8px; cursor: pointer;
+             font-size: 12.5px; color: var(--muted); transition: all .15s ease; background: #fff; }
+  .student:hover { border-color: var(--clay); transform: translateY(-1px); }
+  .student.active { border-color: var(--terra); background: var(--sand); color: var(--ink); box-shadow: inset 3px 0 0 var(--terra); }
+  .student b { display: block; font-size: 14.5px; color: var(--ink); margin-bottom: 2px; }
+  button { cursor: pointer; border: 0; border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 600; width: 100%;
+           margin-top: 8px; transition: all .15s ease; font-family: inherit; }
+  .primary { background: var(--terra); color: #fff8f0; } .primary:hover { background: var(--terra-dark); }
+  .primary:disabled { opacity: .6; cursor: wait; }
+  .secondary { background: var(--sand); color: var(--ink); } .secondary:hover { background: var(--clay); }
+  #sid { font-size: 11px; color: var(--muted); margin-top: 10px; word-break: break-all; font-family: ui-monospace, monospace; }
+  #chat { display: flex; flex-direction: column; }
+  #messages { flex: 1; overflow: auto; padding: 4px 6px; scroll-behavior: smooth; }
+  .msg { max-width: 78%; padding: 11px 15px; border-radius: 18px; margin: 8px 0; white-space: pre-wrap; line-height: 1.5;
+         font-size: 14.5px; animation: pop .18s ease-out; }
+  @keyframes pop { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .user { background: var(--terra); color: #fff8f0; margin-left: auto; border-bottom-right-radius: 6px; }
+  .bot { background: var(--sand); border-bottom-left-radius: 6px; }
+  .err { background: #fbe6df; color: var(--rust); border: 1px solid #f2c4b5; font-size: 13px; }
+  .info { background: #eef1e2; color: #4c5a2c; border: 1px solid #d6ddbd; font-size: 13px; }
+  .examples { display: flex; flex-wrap: nowrap; gap: 8px; margin: 10px 0; overflow-x: auto; padding-bottom: 4px; }
+  .examples span { white-space: nowrap; background: #fff; border: 1px solid var(--line); color: var(--terra-dark); padding: 6px 12px; border-radius: 999px;
+                   font-size: 12.5px; cursor: pointer; transition: all .15s ease; }
+  .examples span:hover { background: var(--sand); border-color: var(--terra); }
+  form { display: flex; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 6px; }
+  form:focus-within { border-color: var(--terra); box-shadow: 0 0 0 4px rgba(196,103,63,.12); }
+  form input { flex: 1; padding: 10px 12px; border: 0; outline: 0; font-size: 15px; background: transparent; color: var(--ink); font-family: inherit; }
+  form button { width: auto; margin: 0; padding: 0 22px; }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 8px; font-size: 12.5px; background: #fff; }
+  .card b { color: var(--terra-dark); }
+  pre { white-space: pre-wrap; word-break: break-word; font-size: 11px; background: #faf4ec; color: #5a4535; padding: 8px;
+        border-radius: 8px; max-height: 160px; overflow: auto; margin: 6px 0 0; font-family: ui-monospace, monospace; }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .tag { background: #e6ead6; color: #4c5a2c; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 600; }
+  ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: var(--clay); border-radius: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pune Demo University &middot; Student Helpdesk</h1>
+  <span class="demo">Demo data &mdash; fictional university</span>
+  <div class="health">
+    <span><span class="dot" id="h-qdrant"></span>Qdrant</span>
+    <span><span class="dot" id="h-tools"></span>Tools</span>
+    <span><span class="dot" id="h-llm"></span>LLM</span>
+  </div>
+</header>
+<main>
+  <section>
+    <h2>Student</h2>
+    <div id="students"></div>
+    <button class="secondary" onclick="newSession()">New session</button>
+    <button class="primary" onclick="endSession()">End session (save to memory)</button>
+    <div id="sid"></div>
+  </section>
+
+  <section id="chat">
+    <div id="messages"></div>
+    <div class="examples" id="examples"></div>
+    <form onsubmit="send(event)">
+      <input id="input" placeholder="Ask about admissions, fees, hostel, eligibility..." autocomplete="off">
+      <button class="primary" id="sendBtn">Send</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Inside the agent</h2>
+    <div id="debug" class="muted">Ask something to see sources, tool calls and memory.</div>
+  </section>
+</main>
+
+<script>
+const EXAMPLES = [
+  "What is the hostel fee?",
+  "How do I check my application status?",
+  "Compare PDU with IIT Bombay for M.Tech",
+  "I have a B.Sc Physics with 68%, can I do M.Sc Data Science?",
+  "Am I eligible for a PhD in Computer Science with an M.Tech and 70%?",
+  "What did we talk about last time?",
+];
+let students = {}, studentId = "aarav", sessionId = "";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
+
+function addMsg(text, cls) {
+  const div = document.createElement("div");
+  div.className = "msg " + cls; div.textContent = text;
+  $("messages").appendChild(div); $("messages").scrollTop = 1e9;
+  return div;
+}
+
+function newSession() {
+  sessionId = studentId + "-" + Math.random().toString(36).slice(2, 8);
+  $("messages").innerHTML = ""; $("sid").textContent = "session: " + sessionId;
+  addMsg(`Namaste ${students[studentId]?.name || ""}! I'm the PDU helpdesk assistant. How can I help?`, "bot");
+  $("debug").innerHTML = '<span class="muted">New session started. Working memory is empty.</span>';
+}
+
+function renderStudents() {
+  $("students").innerHTML = Object.entries(students).map(([id, s]) =>
+    `<div class="student ${id === studentId ? "active" : ""}" onclick="pickStudent('${id}')"><b>${esc(s.name)}</b>${esc(s.profile)}</div>`).join("");
+}
+function pickStudent(id) { studentId = id; renderStudents(); newSession(); }
+
+async function send(ev, preset) {
+  ev && ev.preventDefault();
+  const text = preset || $("input").value.trim();
+  if (!text) return;
+  $("input").value = ""; addMsg(text, "user");
+  const thinking = addMsg("Thinking...", "bot");
+  $("sendBtn").disabled = true;
+  try {
+    const r = await fetch("/chat", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({student_id: studentId, session_id: sessionId, message: text})});
+    const data = await r.json();
+    thinking.innerHTML = esc(data.answer).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");  // render **bold** safely
+    (data.errors || []).forEach(e => addMsg("⚠ " + e, "err"));
+    renderDebug(data);
+  } catch (e) {
+    thinking.remove(); addMsg("⚠ I can't reach the helpdesk server right now.", "err");
+  }
+  $("sendBtn").disabled = false;
+}
+
+async function endSession() {
+  const r = await fetch("/session/end", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({student_id: studentId, session_id: sessionId})});
+  const data = await r.json();
+  if (data.saved) addMsg("Saved to episodic memory: " + data.summary, "info");
+  (data.errors || []).forEach(e => addMsg("⚠ " + e, "err"));
+  if (data.saved) setTimeout(newSession, 2500);
+}
+
+function renderDebug(d) {
+  const sources = d.sources.length ? d.sources.map(s =>
+    `<div class="card"><span class="tag">${esc(s.category)}</span> <b>${esc(s.question)}</b></div>`).join("")
+    : '<div class="muted">No FAQ sources used.</div>';
+  const tools = d.tool_calls.length ? d.tool_calls.map(t =>
+    `<div class="card"><b>${esc(t.name)}</b><pre>input: ${esc(JSON.stringify(t.input, null, 1))}</pre>
+     <pre>output: ${esc(JSON.stringify(t.output, null, 1))}</pre></div>`).join("")
+    : '<div class="muted">No tools called.</div>';
+  const working = d.memory.working.map(t =>
+    `<div class="card"><b>${esc(t.role)}</b>: ${esc(t.text.slice(0, 200))}</div>`).join("");
+  const episodic = d.memory.episodic.length ? d.memory.episodic.map(m =>
+    `<div class="card"><span class="muted">${esc(m.created_at)}</span><br>${esc(m.summary)}</div>`).join("")
+    : '<div class="muted">No past sessions recalled.</div>';
+  $("debug").innerHTML = `<div class="muted">LLM tokens used for this answer: <b>${d.tokens}</b></div>
+    <h2>FAQ sources</h2>${sources}<h2>Tool calls</h2>${tools}
+    <h2>Episodic memory recalled</h2>${episodic}
+    <h2>Working memory (${d.memory.turns} turns)</h2>${working}`;
+}
+
+async function health() {
+  try {
+    const d = (await (await fetch("/healthz")).json()).dependencies;
+    for (const k of ["qdrant", "tools", "llm"]) {
+      $("h-" + k).className = "dot " + (d[k].ok ? "ok" : "bad");
+      $("h-" + k).parentElement.title = d[k].detail;
+    }
+  } catch (e) { ["qdrant", "tools", "llm"].forEach(k => $("h-" + k).className = "dot bad"); }
+}
+
+$("examples").innerHTML = EXAMPLES.map(q => `<span>${esc(q)}</span>`).join("");
+$("examples").querySelectorAll("span").forEach(s => s.onclick = () => send(null, s.textContent));
+fetch("/students").then(r => r.json()).then(s => { students = s; renderStudents(); newSession(); });
+health(); setInterval(health, 10000);
+</script>
+</body>
+</html>

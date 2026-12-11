@@ -1,0 +1,13 @@
+# Registers incident-service's MCP endpoint with kagent so agents can call report_incident.
+apiVersion: kagent.dev/v1alpha2
+kind: RemoteMCPServer
+metadata:
+  name: incident-mcp
+  namespace: kagent
+spec:
+  description: Files incidents on the workshop incident board
+  protocol: STREAMABLE_HTTP
+  url: http://incident-service.campus:8080/mcp
+  timeout: 30s
+  sseReadTimeout: 5m0s
+  terminateOnClose: true

@@ -1,0 +1,45 @@
+# Helm values for kagent 0.10.7, trimmed for a 16 GB laptop.
+# We only need: controller + UI + bundled Postgres + the built-in kagent-tools MCP server.
+providers:
+  default: openAI
+  openAI:
+    provider: OpenAI
+    model: "openai/gpt-oss-120b"
+    apiKeySecretRef: kagent-llm          # created by scripts/setup.sh from .env
+    apiKeySecretKey: LLM_API_KEY
+
+controller:
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {memory: 384Mi}
+
+ui:
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}
+
+database:
+  postgres:
+    bundled:
+      resources:
+        requests: {cpu: 100m, memory: 128Mi}
+        limits: {memory: 384Mi}
+
+kagent-tools:
+  resources:
+    requests: {cpu: 50m, memory: 96Mi}
+    limits: {memory: 256Mi}
+
+# Not needed for this workshop: skip them to save memory.
+kmcp: {enabled: false}
+grafana-mcp: {enabled: false}
+k8s-agent: {enabled: false}
+kgateway-agent: {enabled: false}
+istio-agent: {enabled: false}
+promql-agent: {enabled: false}
+observability-agent: {enabled: false}
+argo-rollouts-agent: {enabled: false}
+helm-agent: {enabled: false}
+cilium-policy-agent: {enabled: false}
+cilium-manager-agent: {enabled: false}
+cilium-debug-agent: {enabled: false}

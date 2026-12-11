@@ -1,0 +1,43 @@
+# Shared helpers, sourced by the other scripts. Not meant to be run directly.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+KAGENT_VERSION="0.10.7"
+QDRANT_IMAGE="qdrant/qdrant:v1.20.3"
+APP_IMAGES="pdu/campus-agent:0.1.0 pdu/campus-tools-mcp:0.1.0 pdu/incident-service:0.1.0"
+
+bold() { printf "\033[1m%s\033[0m\n" "$*"; }
+step() { printf "\n\033[1;34m==> %s\033[0m\n" "$*"; }
+ok()   { printf "  \033[32m✔\033[0m %s\n" "$*"; }
+bad()  { printf "  \033[31m✘\033[0m %s\n" "$*"; }
+say()  { printf "\n\033[1;33m%s\033[0m\n" "$*"; }   # presenter-facing banner
+
+load_env() {
+  [ -f .env ] || { bad ".env not found. Run: cp .env.example .env  and add your LLM_API_KEY"; exit 1; }
+  set -a; . ./.env; set +a
+  LLM_PROVIDER="${LLM_PROVIDER:-groq}"; LLM_MODEL="${LLM_MODEL:-openai/gpt-oss-120b}"
+  SEARCH_MODE="${SEARCH_MODE:-online}"; LLM_REASONING_EFFORT="${LLM_REASONING_EFFORT:-}"
+  DOCTOR_LLM_MODEL="${DOCTOR_LLM_MODEL:-$LLM_MODEL}"
+  [ -n "${LLM_API_KEY:-}" ] || { bad "LLM_API_KEY is empty in .env"; exit 1; }
+}
+
+# llm-secret (campus) and kagent-llm (kagent) are separate on purpose:
+# scenario 3 breaks only the campus one, so agent-doctor keeps working.
+apply_secrets() {
+  kubectl create namespace kagent --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  kubectl -n campus create secret generic llm-secret \
+    --from-literal=LLM_PROVIDER="$LLM_PROVIDER" --from-literal=LLM_MODEL="$LLM_MODEL" \
+    --from-literal=LLM_API_KEY="$LLM_API_KEY" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  kubectl -n kagent create secret generic kagent-llm \
+    --from-literal=LLM_API_KEY="$LLM_API_KEY" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  kubectl -n campus create configmap campus-config \
+    --from-literal=SEARCH_MODE="$SEARCH_MODE" --from-literal=LLM_REASONING_EFFORT="$LLM_REASONING_EFFORT" \
+    --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+}
+
+run_seed_job() {
+  kubectl -n campus delete job seed-faqs --ignore-not-found >/dev/null
+  kubectl apply -f k8s/campus/seed-job.yaml >/dev/null
+  kubectl -n campus wait --for=condition=complete job/seed-faqs --timeout=300s >/dev/null
+  kubectl -n campus logs job/seed-faqs | grep seeded || true
+}
