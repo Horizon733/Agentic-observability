@@ -28,8 +28,18 @@ spec:
             # TODO(M2): send traces, metrics and logs to the OpenTelemetry Collector (OTLP over HTTP, port 4318)
           ports:
             - containerPort: 8000
-          # TODO(M1): tell Kubernetes when the agent is up (startup + readiness probes on /livez) and cap its memory
-          resources: {}
+          # [M1] tell Kubernetes when the agent is up (startup + readiness probes on /livez) and cap its memory
+          # Probes only check the process; dependency health is shown on /healthz in the UI.
+          startupProbe:
+            httpGet: {path: /livez, port: 8000}
+            periodSeconds: 3
+            failureThreshold: 40      # the embedding model takes ~30 s to load
+          readinessProbe:
+            httpGet: {path: /livez, port: 8000}
+            periodSeconds: 10
+          resources:
+            requests: {memory: 512Mi, cpu: 100m}
+            limits: {memory: 1Gi}     # over this the pod is OOMKilled, and agent-doctor can see it
           volumeMounts:
             - name: sessions
               mountPath: /data
