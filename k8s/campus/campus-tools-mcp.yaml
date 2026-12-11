@@ -21,7 +21,9 @@ spec:
           envFrom:
             - configMapRef: {name: campus-config}
           env:
-            # TODO(M2): send this server's traces and logs to the OpenTelemetry Collector too
+            # [M2] send this server's traces and logs to the OpenTelemetry Collector too
+            - {name: OTEL_SERVICE_NAME, value: campus-tools-mcp}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability:4318"}
           ports:
             - containerPort: 8001
           readinessProbe:
