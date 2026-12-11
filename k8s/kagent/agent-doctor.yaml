@@ -55,9 +55,20 @@ spec:
           kind: RemoteMCPServer
           apiGroup: kagent.dev
           toolNames:                  # read-only only: no apply/patch/delete/scale/exec
-            # TODO(M4): give the doctor READ-ONLY Kubernetes tools (pods, logs, events, describe)
+            # [M4] give the doctor READ-ONLY Kubernetes tools (pods, logs, events, describe)
             - k8s_get_resources
-      # TODO(M4): let the doctor file incidents through the incident-mcp RemoteMCPServer
+            - k8s_describe_resource
+            - k8s_get_pod_logs
+            - k8s_get_events
+            - k8s_get_resource_yaml
+      # [M4] let the doctor file incidents through the incident-mcp RemoteMCPServer
+      - type: McpServer
+        mcpServer:
+          name: incident-mcp
+          kind: RemoteMCPServer
+          apiGroup: kagent.dev
+          toolNames:
+            - report_incident
     a2aConfig:
       skills:
         - id: diagnose-campus-agent
