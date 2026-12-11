@@ -1,0 +1,73 @@
+# Optional add-on. Loki stores logs; it accepts OTLP natively on /otlp.
+# Every log line keeps its trace_id, so Grafana can jump from a log line to its trace.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: loki-config
+  namespace: observability
+data:
+  loki.yaml: |
+    auth_enabled: false
+    server:
+      http_listen_port: 3100
+      log_level: warn
+    common:
+      path_prefix: /loki
+      replication_factor: 1
+      ring: {kvstore: {store: inmemory}}
+      storage:
+        filesystem: {chunks_directory: /loki/chunks, rules_directory: /loki/rules}
+    schema_config:
+      configs:
+        - {from: "2024-01-01", store: tsdb, object_store: filesystem, schema: v13, index: {prefix: index_, period: 24h}}
+    limits_config:
+      allow_structured_metadata: true      # OTLP attributes such as trace_id are kept as metadata
+      retention_period: 24h
+    analytics:
+      reporting_enabled: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loki
+  namespace: observability
+  labels: {app: loki}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: loki}
+  template:
+    metadata:
+      labels: {app: loki}
+    spec:
+      securityContext: {fsGroup: 10001}
+      containers:
+        - name: loki
+          image: grafana/loki:3.7.11
+          args: ["-config.file=/etc/loki/loki.yaml"]
+          ports:
+            - containerPort: 3100
+          readinessProbe:
+            httpGet: {path: /ready, port: 3100}
+            periodSeconds: 5
+          resources:
+            requests: {memory: 96Mi, cpu: 25m}
+            limits: {memory: 384Mi}
+          volumeMounts:
+            - {name: config, mountPath: /etc/loki}
+            - {name: data, mountPath: /loki}
+      volumes:
+        - name: config
+          configMap: {name: loki-config}
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: loki
+  namespace: observability
+spec:
+  selector: {app: loki}
+  ports:
+    - {port: 3100, targetPort: 3100}

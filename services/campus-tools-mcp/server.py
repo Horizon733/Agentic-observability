@@ -6,10 +6,12 @@ from starlette.responses import JSONResponse
 
 import eligibility
 import search
+import telemetry
 
 logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
 log = logging.getLogger("campus-tools")
 log.setLevel(logging.INFO)
+telemetry.setup("campus-tools-mcp")   # before FastMCP, so its tool spans are exported
 
 mcp = FastMCP("campus-tools")
 
@@ -26,7 +28,7 @@ def web_search(query: str, max_results: int = 3) -> list[dict]:
     return results
 
 
-# [M2] expose match_eligibility as an MCP tool (one decorator; the docstring IS the tool description)
+# One decorator makes it an MCP tool; the docstring IS the tool description the LLM reads.
 @mcp.tool
 def match_eligibility(degree: str, specialisation: str, percentage: float, target_level: str,
                       entrance_exam: str | None = None, work_experience_years: int = 0,

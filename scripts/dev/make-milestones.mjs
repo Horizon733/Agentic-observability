@@ -23,11 +23,11 @@ import path from "node:path";
 
 const MILESTONES = [1, 2, 3, 4, 5];
 const TITLES = {
-  1: "M1 · ADK agent answers from the FAQ (RAG on Qdrant)",
-  2: "M2 · Tools over MCP (web_search, match_eligibility)",
-  3: "M3 · Memory (sessions + episodic memory in Qdrant)",
-  4: "M4 · agent-doctor on kagent (read-only tools + incidents)",
-  5: "M5 · Structured error logs, then break it and let the doctor find it",
+  1: "M1 · Health signals: probes and memory limits",
+  2: "M2 · Traces: OpenTelemetry Collector + Jaeger",
+  3: "M3 · agent-doctor on kagent (read-only tools + incidents)",
+  4: "M4 · Watch the watcher: kagent traces in Jaeger",
+  5: "M5 · Optional: metrics + logs in Grafana (Prometheus, Loki)",
 };
 const START = /^(\s*)# >>> M(\d) TODO: (.*)$/;
 

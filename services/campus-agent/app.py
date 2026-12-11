@@ -13,7 +13,11 @@ from google.genai import types
 from pydantic import BaseModel
 from qdrant_client.http.exceptions import UnexpectedResponse
 
-from agent import memory_service, runner, session_service
+import telemetry
+
+telemetry.setup("campus-agent")   # first: ADK picks up the tracer and meter providers it sets
+
+from agent import memory_service, runner, session_service  # noqa: E402
 from config import (FAQ_COLLECTION, LLM_API_KEY, LLM_MODEL, LLM_PROVIDER, TOOLS_MCP_URL, log,
                     report_error, request_errors)
 from guards import MAX_LLM_CALLS, check_user_message
@@ -93,6 +97,16 @@ def llm_error(e: Exception) -> None:
 
 @app.post("/chat")
 async def chat(body: ChatIn):
+    # One root span per question: every ADK span (LLM calls, tools) and the MCP server's spans nest under it.
+    with telemetry.tracer.start_as_current_span("chat", attributes={"student.id": body.student_id,
+                                                                   "session.id": body.session_id}) as span:
+        reply = await answer_chat(body)
+        span.set_attribute("campus.tokens", reply["tokens"])
+        span.set_attribute("campus.errors", len(reply["errors"]))
+        return reply
+
+
+async def answer_chat(body: ChatIn):
     started = time.time()
     request_errors.set([])
     await get_or_create_session(body.student_id, body.session_id)
@@ -133,13 +147,14 @@ async def chat(body: ChatIn):
     names = [t["name"] for t in tool_calls]
     route = ("eligibility" if "match_eligibility" in names else "web" if "web_search" in names
              else "faq" if "search_faqs" in names else "error" if errors else "direct")
-    log.info("chat student=%s session=%s route=%s tools=%s errors=%d tokens=%d latency_ms=%d",
+    log.info("chat student=%s session=%s route=%s tools=%s errors=%d tokens=%d latency_ms=%d trace_id=%s",
              body.student_id, body.session_id, route, ",".join(names) or "-", len(errors), tokens,
-             (time.time() - started) * 1000)
+             (time.time() - started) * 1000, telemetry.trace_id())
 
     if not answer:
         answer = " ".join(errors) or "Sorry, I couldn't come up with an answer."
     return {"answer": answer, "sources": sources, "tool_calls": tool_calls, "errors": errors, "tokens": tokens,
+            "trace_id": telemetry.trace_id(),
             "memory": {"working": turns[-12:], "turns": user_turns,
                        "episodic": [{"summary": m.content.parts[0].text, "created_at": m.timestamp}
                                     for m in recalled.memories]}}

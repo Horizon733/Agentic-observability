@@ -5,6 +5,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 KAGENT_VERSION="0.10.7"
 QDRANT_IMAGE="qdrant/qdrant:v1.20.3"
 APP_IMAGES="pdu/campus-agent:0.1.0 pdu/campus-tools-mcp:0.1.0 pdu/incident-service:0.1.0"
+OBS_IMAGES="otel/opentelemetry-collector:0.167.0 jaegertracing/jaeger:2.23.0"
+ADDON_IMAGES="prom/prometheus:v3.17.0 grafana/loki:3.7.11 grafana/grafana:13.3.3"
 
 bold() { printf "\033[1m%s\033[0m\n" "$*"; }
 step() { printf "\n\033[1;34m==> %s\033[0m\n" "$*"; }
@@ -33,6 +35,21 @@ apply_secrets() {
   kubectl -n campus create configmap campus-config \
     --from-literal=SEARCH_MODE="$SEARCH_MODE" --from-literal=LLM_REASONING_EFFORT="$LLM_REASONING_EFFORT" \
     --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+}
+
+# load_public_images <image...> : pull if missing, then copy into the kind node (falls back to the node pulling it).
+load_public_images() {
+  for img in "$@"; do
+    docker image inspect "$img" >/dev/null 2>&1 || docker pull -q "$img" >/dev/null || true
+    kind load docker-image "$img" --name campus >/dev/null 2>&1 && ok "$img" || ok "$img (the kind node will pull it)"
+  done
+}
+
+# ui_hint <name> <port> <namespace> <service> <servicePort> : clusters created before the port was added to
+# k8s/kind-config.yaml cannot map it, so print a port-forward fallback when localhost does not answer.
+ui_hint() {
+  if curl -s -o /dev/null --max-time 2 "http://localhost:$2"; then ok "$1: http://localhost:$2"
+  else ok "$1: kubectl -n $3 port-forward svc/$4 $2:$5   then open http://localhost:$2"; fi
 }
 
 run_seed_job() {

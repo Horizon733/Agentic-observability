@@ -42,7 +42,7 @@ class QdrantMemoryService(BaseMemoryService):
         summary = await llm_text(SUMMARY_PROMPT.format(name=name, transcript="\n".join(lines[-40:])))
         try:
             self.ensure_collection()
-            # [M3] store the summary in Qdrant: vector = embed_passages([summary])[0], payload has student_id
+            # store the summary in Qdrant: vector = embed_passages([summary])[0], payload has student_id
             qdrant.upsert(EPISODE_COLLECTION, points=[models.PointStruct(
                 id=str(uuid.uuid4()), vector=embed_passages([summary])[0],
                 payload={"student_id": session.user_id, "session_id": session.id,
@@ -56,7 +56,7 @@ class QdrantMemoryService(BaseMemoryService):
 
     async def search_memory(self, *, app_name: str, user_id: str, query: str) -> SearchMemoryResponse:
         try:
-            # [M3] search this student's past summaries only (filter on student_id), top 3
+            # search this student's past summaries only (filter on student_id), top 3
             hits = qdrant.query_points(
                 EPISODE_COLLECTION, query=embed_query(query), limit=3,
                 query_filter=models.Filter(must=[models.FieldCondition(

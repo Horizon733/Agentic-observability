@@ -1,0 +1,5 @@
+# Everything that collects telemetry lives here, apart from the app it watches.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability

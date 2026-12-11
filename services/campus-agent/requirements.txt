@@ -1,4 +1,4 @@
-google-adk[db]==2.16.1
+google-adk[db,otel]==2.16.1
 litellm==1.113.2
 mcp==2.3.0
 fastembed==0.9.1

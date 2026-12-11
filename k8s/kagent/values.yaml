@@ -43,3 +43,8 @@ helm-agent: {enabled: false}
 cilium-policy-agent: {enabled: false}
 cilium-manager-agent: {enabled: false}
 cilium-debug-agent: {enabled: false}
+
+# TODO(M4): send kagent's traces (controller + agent-doctor) to the same OpenTelemetry Collector (gRPC, port 4317)
+otel:
+  tracing:
+    enabled: false

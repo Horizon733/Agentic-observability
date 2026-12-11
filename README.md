@@ -2,7 +2,9 @@
 
 An **AI helpdesk agent** for a fictional university, running on Kubernetes, watched by a second AI
 agent: **agent-doctor**, built with [kagent](https://kagent.dev). Break the first agent and the
-second one finds the root cause and files an incident.
+second one finds the root cause and files an incident. Both agents send **OpenTelemetry** traces to
+Jaeger, so every question can be followed from the chat request through each LLM call and MCP tool call.
+An optional add-on adds Prometheus, Loki and a Grafana dashboard.
 
 The repo is also a step-by-step, hands-on project: see [WORKSHOP.md](WORKSHOP.md). Every milestone
 has a `step-N-start` and a `step-N-done` tag, plus `./scripts/check.sh N` to verify your work.
@@ -23,6 +25,11 @@ Browser ──► campus-agent  (FastAPI + Google ADK LlmAgent + chat UI)       
 agent-doctor  (kagent Agent)
               ├── kagent built-in k8s tools, READ-ONLY (get, describe, logs, events)
               └── report_incident ──► incident-service (FastMCP + board)            localhost:8080
+
+campus-agent, campus-tools-mcp, agent-doctor ──OTLP──► OpenTelemetry Collector  (namespace observability)
+              ├── traces  ──► Jaeger                                                 localhost:16686
+              ├── metrics ──► Prometheus  ┐ optional add-on (./scripts/addon-grafana.sh)
+              └── logs    ──► Loki        ┘ both on a Grafana dashboard              localhost:3000
 ```
 
 **Stack:**
@@ -31,6 +38,7 @@ agent-doctor  (kagent Agent)
 - Qdrant 1.20 with fastembed `bge-small-en-v1.5` embeddings
 - FastMCP (streamable HTTP)
 - kagent 0.10.7 (Go runtime)
+- OpenTelemetry Collector 0.167, Jaeger 2.23 (optional: Prometheus 3.17, Loki 3.7, Grafana 13.3)
 - Docker and kind
 
 ## Prerequisites
@@ -58,6 +66,11 @@ If a script says "permission denied", run it with `bash scripts/<name>.sh`, or `
 | Campus agent chat UI | <http://localhost:8000> |
 | Incident board | <http://localhost:8080> |
 | kagent UI | <http://localhost:8082> (or `kubectl -n kagent port-forward svc/kagent-ui 8082:8080`) |
+| Jaeger (traces) | <http://localhost:16686> (or `kubectl -n observability port-forward svc/jaeger 16686:16686`) |
+| Grafana (optional add-on) | <http://localhost:3000>, no login (or `kubectl -n observability port-forward svc/grafana 3000:3000`) |
+
+Clusters created before Jaeger and Grafana were added to `k8s/kind-config.yaml` don't map those two
+ports; use the port-forward commands, or recreate the cluster.
 
 `./scripts/reset.sh` restores a healthy state and re-seeds the FAQs. `./scripts/teardown.sh` deletes the cluster.
 
@@ -75,6 +88,28 @@ panel shows every tool call, the FAQ sources, the memory used and the token coun
 | **End session (save to memory)**, then "What did we talk about last time?" | An episodic memory card and an answer that recalls the last session |
 
 The three dots in the top bar show Qdrant, tools and LLM health (`GET /healthz`).
+
+## Observability
+
+OpenTelemetry is configured entirely in YAML. The code only has to emit spans, and it already does:
+
+* **campus-agent**: ADK creates a span for every agent run, LLM call (`generate_content`, with
+  `gen_ai.usage.input_tokens` / `output_tokens`) and tool call, plus GenAI metrics. `services/campus-agent/telemetry.py`
+  turns it on when the Deployment sets `OTEL_EXPORTER_OTLP_ENDPOINT`, adds a root `chat` span per question,
+  and exports the log lines as OTLP logs. Every `ERROR code=` line and the `/chat` response carry the `trace_id`.
+* **campus-tools-mcp**: FastMCP creates a span per tool call and continues the trace that ADK sends in
+  the MCP request (`_meta.traceparent`), so one question is one trace across both services.
+* **agent-doctor**: kagent's Helm chart has an `otel.tracing` section (`k8s/kagent/values.yaml`).
+* **The collector** (`k8s/observability/otel-collector.yaml`) is the only address the apps know.
+  Traces go to Jaeger; metrics and logs go to the collector's debug log unless the add-on is installed.
+
+Optional add-on: `./scripts/addon-grafana.sh` (or `ENABLE_GRAFANA=true` in `.env` before `setup.sh`) installs
+Prometheus (OTLP receiver), Loki (OTLP endpoint) and Grafana with a provisioned **Who Watches the Agent?**
+dashboard: tokens per minute against the Groq limit, LLM and tool calls per agent run, latency, error codes
+over time, and the error lines with a link to their trace in Jaeger. `--remove` uninstalls it.
+
+Grafana's Jaeger datasource still calls Jaeger's v1 HTTP API, which Jaeger 2.23 no longer serves, so the
+dashboard links trace IDs to the Jaeger UI instead of embedding traces.
 
 ## Failure scenarios
 
@@ -122,7 +157,7 @@ LLM output is not deterministic. If no incident appears, run `./scripts/ask-doct
 * Every service logs one greppable line per failure, and agent-doctor looks for these lines:
 
   ```
-  ERROR code=RAG_UNREACHABLE dependency=qdrant target=qdrant.campus:6333 detail="..."
+  ERROR code=RAG_UNREACHABLE dependency=qdrant target=qdrant.campus:6333 trace_id=3e9d39d6... detail="..."
   ERROR code=TOOL_UNREACHABLE dependency=campus-tools-mcp target=http://campus-tools-mcp.campus:8001/mcp detail="..."
   ERROR code=LLM_AUTH_FAILED dependency=llm provider=groq detail="401 unauthorized"
   ERROR code=RAG_EMPTY dependency=qdrant collection=pdu_faqs detail="collection not found"
@@ -136,13 +171,14 @@ LLM output is not deterministic. If no incident appears, run `./scripts/ask-doct
 data/                      faqs.json (79 FAQs, 12 categories), programs.json, search_cache.json
 services/campus-agent/     agent.py (ADK agent), app.py (FastAPI + Runner), memory.py (episodic memory),
                            rag.py (search_faqs), config.py (LLM + error logging), guards.py (loop + injection guards),
-                           seed.py, static/index.html
-services/campus-tools-mcp/ server.py (FastMCP), eligibility.py (rules), search.py (ddgs + cache)
+                           telemetry.py (OpenTelemetry), seed.py, static/index.html
+services/campus-tools-mcp/ server.py (FastMCP), eligibility.py (rules), search.py (ddgs + cache), telemetry.py
 services/incident-service/ server.py (report_incident MCP tool + board), ask_doctor.py (A2A client)
 k8s/campus/                namespace, qdrant, campus-tools-mcp, campus-agent, incident-service, seed job
-k8s/kagent/                values.yaml (trimmed kagent install), model-config, incident-mcp, agent-doctor
+k8s/kagent/                values.yaml (trimmed kagent install + tracing), model-config, incident-mcp, agent-doctor
+k8s/observability/         otel-collector, jaeger; addon/: prometheus, loki, grafana (+ dashboard), add-on collector config
 scripts/                   prereq-check, setup, prepull, break-N / fix-N, ask-doctor, reset, teardown,
-                           check.sh N (milestone checks), redeploy.sh (rebuild + roll out one service)
+                           addon-grafana.sh, check.sh N (milestone checks), redeploy.sh (apply YAML or rebuild a service)
 scripts/dev/               make-milestones.mjs (builds the step-N tags)
 WORKSHOP.md                the milestones, step by step
 docker-compose.yml         run the app without Kubernetes
@@ -161,7 +197,8 @@ docker compose run --rm seed       # load the FAQs into Qdrant once
 ### After changing a service
 
 ```bash
-./scripts/redeploy.sh campus-agent   # or campus-tools-mcp | incident-service | agent-doctor
+./scripts/redeploy.sh campus-agent   # rebuild an image: campus-agent | campus-tools-mcp | incident-service
+./scripts/redeploy.sh campus kagent  # apply YAML: campus | observability | kagent | agent-doctor | grafana
 ```
 
 ### Another LLM provider
@@ -183,8 +220,9 @@ automatically when DuckDuckGo fails.
 ### Milestone tags
 
 `main` holds the full solution. `scripts/dev/make-milestones.mjs` generates the
-`step-N-start`/`step-N-done` tags from an authoring copy of the code marked with `# >>> M<n> TODO` regions.
-Each region keeps the real code and a commented stub.
+`step-N-start`/`step-N-done` tags from an authoring copy marked with `# >>> M<n> TODO` regions.
+Each region keeps the real YAML and a commented stub. The milestones only touch YAML: the Python is complete
+at every step.
 
 ### Resource budget
 
@@ -196,8 +234,10 @@ Each region keeps the real code and a commented stub.
 | qdrant | 256Mi / 512Mi |
 | seed-faqs Job (short-lived) | 384Mi / 1Gi |
 | kagent controller / UI / Postgres / tools / agent-doctor | 128Mi/384Mi, 128Mi/512Mi, 128Mi/384Mi, 96Mi/256Mi, 96Mi/256Mi |
+| otel-collector / jaeger | 64Mi/160Mi, 64Mi/256Mi |
+| add-on: prometheus / loki / grafana | 96Mi/384Mi, 96Mi/384Mi, 96Mi/320Mi |
 
-`docker stats` shows the total: the `campus-control-plane` container is the whole cluster.
+`docker stats` shows the total: the `campus-control-plane` container is the whole cluster (about 3.3 GiB with the Grafana add-on).
 
 ## Design notes
 
