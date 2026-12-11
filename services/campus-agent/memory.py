@@ -42,8 +42,12 @@ class QdrantMemoryService(BaseMemoryService):
         summary = await llm_text(SUMMARY_PROMPT.format(name=name, transcript="\n".join(lines[-40:])))
         try:
             self.ensure_collection()
-            # TODO(M3): store the summary in Qdrant: vector = embed_passages([summary])[0], payload has student_id
-            raise NotImplementedError("TODO M3: save the summary to Qdrant")
+            # [M3] store the summary in Qdrant: vector = embed_passages([summary])[0], payload has student_id
+            qdrant.upsert(EPISODE_COLLECTION, points=[models.PointStruct(
+                id=str(uuid.uuid4()), vector=embed_passages([summary])[0],
+                payload={"student_id": session.user_id, "session_id": session.id,
+                         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                         "summary": summary})])
         except Exception as e:
             report_error("MEMORY_WRITE_FAILED", "I couldn't save this session to memory.",
                          dependency="qdrant", target=QDRANT_TARGET, collection=EPISODE_COLLECTION, detail=e)
@@ -52,8 +56,11 @@ class QdrantMemoryService(BaseMemoryService):
 
     async def search_memory(self, *, app_name: str, user_id: str, query: str) -> SearchMemoryResponse:
         try:
-            # TODO(M3): search this student's past summaries only (filter on student_id), top 3
-            hits = []
+            # [M3] search this student's past summaries only (filter on student_id), top 3
+            hits = qdrant.query_points(
+                EPISODE_COLLECTION, query=embed_query(query), limit=3,
+                query_filter=models.Filter(must=[models.FieldCondition(
+                    key="student_id", match=models.MatchValue(value=user_id))])).points
         except Exception as e:
             report_error("MEMORY_UNREACHABLE", "I can't recall our past sessions right now.",
                          dependency="qdrant", target=QDRANT_TARGET, collection=EPISODE_COLLECTION, detail=e)

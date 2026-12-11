@@ -73,7 +73,8 @@ root_agent = LlmAgent(
         search_faqs,
         # [M2] connect the agent to campus-tools-mcp (streamable HTTP at TOOLS_MCP_URL)
         SafeMcpToolset(connection_params=StreamableHTTPConnectionParams(url=TOOLS_MCP_URL, timeout=5)),
-        # TODO(M3): let the agent recall past sessions (episodic memory) before every answer
+        # [M3] let the agent recall past sessions (episodic memory) before every answer
+        PreloadMemoryTool(),
     ],
 )
 
