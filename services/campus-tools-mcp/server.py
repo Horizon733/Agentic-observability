@@ -26,7 +26,8 @@ def web_search(query: str, max_results: int = 3) -> list[dict]:
     return results
 
 
-# TODO(M2): expose match_eligibility as an MCP tool (one decorator; the docstring IS the tool description)
+# [M2] expose match_eligibility as an MCP tool (one decorator; the docstring IS the tool description)
+@mcp.tool
 def match_eligibility(degree: str, specialisation: str, percentage: float, target_level: str,
                       entrance_exam: str | None = None, work_experience_years: int = 0,
                       category: str = "general") -> dict:
