@@ -37,8 +37,8 @@ def report_error(code: str, friendly: str, **fields) -> None:
     pairs = " ".join(f"{k}={v}" for k, v in fields.items())
     if time.time() - _last_logged.get(code, 0) > 15:
         _last_logged[code] = time.time()
-        # TODO(M5): log ONE structured line: code=X dependency=... target=... detail="..." (machines read this)
-        log.error("something went wrong")
+        # [M5] log ONE structured line: code=X dependency=... target=... detail="..." (machines read this)
+        log.error('code=%s %s detail="%s"', code, pairs, detail)
     errors = request_errors.get()
     if errors is not None and friendly not in errors:
         errors.append(friendly)
