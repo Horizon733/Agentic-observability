@@ -94,8 +94,24 @@ Each scenario breaks one dependency. agent-doctor should find the cause and file
 | 3 | LLM Secret overwritten with a bad key | `ERROR code=LLM_AUTH_FAILED` |
 | 4 | campus-agent memory limit lowered to 400Mi | `OOMKilled` → `CrashLoopBackOff` |
 | 5 | Qdrant collection `pdu_faqs` deleted | `ERROR code=RAG_EMPTY`; every pod looks healthy |
+| 6 | **Agent loop**: a bad prompt change (`AGENT_EXTRA_INSTRUCTION`) makes the agent repeat `search_faqs` | `ERROR code=AGENT_LOOP ... prompt_override=yes`; roll back the env var |
+| 7 | **Prompt injection**: a poisoned web page ranks first in `web_search`, and a student types an attack | `ERROR code=PROMPT_INJECTION dependency=campus-tools-mcp source=<url>` (and `dependency=user`) |
+
+Scenarios 6 and 7 break the agent, not the infrastructure: every pod stays Running. They send a
+student question themselves, so the evidence is in the logs before you ask the doctor.
 
 LLM output is not deterministic. If no incident appears, run `./scripts/ask-doctor.sh` again.
+
+### Agent guardrails
+
+`services/campus-agent/guards.py` turns agent-level failures into log lines instead of bad answers:
+
+* **Loop guard** (ADK `before_tool_callback`): one request may call the same tool `AGENT_MAX_SAME_TOOL`
+  times (default 2). Further calls are refused, and `AGENT_LOOP` is logged. `RunConfig(max_llm_calls=AGENT_MAX_LLM_CALLS)`
+  (default 6, ADK's own default is 500) is the hard stop.
+* **Injection guard** (ADK `after_tool_callback`): a tool result containing instructions for the assistant is
+  replaced with an error, and `PROMPT_INJECTION` is logged with the tool and source URL. Messages typed by
+  users are checked too and logged with `dependency=user`.
 
 ### How agent-doctor works
 
@@ -112,14 +128,15 @@ LLM output is not deterministic. If no incident appears, run `./scripts/ask-doct
   ERROR code=RAG_EMPTY dependency=qdrant collection=pdu_faqs detail="collection not found"
   ```
 
-  Other codes: `LLM_KEY_MISSING`, `LLM_RATE_LIMITED`, `LLM_ERROR`, `MEMORY_UNREACHABLE`, `MEMORY_WRITE_FAILED`.
+  Other codes: `AGENT_LOOP`, `PROMPT_INJECTION`, `LLM_KEY_MISSING`, `LLM_RATE_LIMITED`, `LLM_ERROR`, `MEMORY_UNREACHABLE`, `MEMORY_WRITE_FAILED`.
 
 ## Project layout
 
 ```
 data/                      faqs.json (79 FAQs, 12 categories), programs.json, search_cache.json
 services/campus-agent/     agent.py (ADK agent), app.py (FastAPI + Runner), memory.py (episodic memory),
-                           rag.py (search_faqs), config.py (LLM + error logging), seed.py, static/index.html
+                           rag.py (search_faqs), config.py (LLM + error logging), guards.py (loop + injection guards),
+                           seed.py, static/index.html
 services/campus-tools-mcp/ server.py (FastMCP), eligibility.py (rules), search.py (ddgs + cache)
 services/incident-service/ server.py (report_incident MCP tool + board), ask_doctor.py (A2A client)
 k8s/campus/                namespace, qdrant, campus-tools-mcp, campus-agent, incident-service, seed job

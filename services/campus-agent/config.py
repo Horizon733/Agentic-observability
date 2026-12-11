@@ -32,15 +32,16 @@ _last_logged: dict[str, float] = {}
 
 def report_error(code: str, friendly: str, **fields) -> None:
     """Log `ERROR code=X key=value ... detail="..."` and remember a friendly message.
-    The same code is logged at most once every 15 s so health polling can't flood the logs."""
+    The same code+dependency is logged at most once every 15 s so health polling can't flood the logs."""
     detail = str(fields.pop("detail", "")).replace('"', "'").replace("\n", " ")[:200]
     pairs = " ".join(f"{k}={v}" for k, v in fields.items())
-    if time.time() - _last_logged.get(code, 0) > 15:
-        _last_logged[code] = time.time()
+    key = f"{code}:{fields.get('dependency', '')}"
+    if time.time() - _last_logged.get(key, 0) > 15:
+        _last_logged[key] = time.time()
         # [M5] log ONE structured line: code=X dependency=... target=... detail="..." (machines read this)
         log.error('code=%s %s detail="%s"', code, pairs, detail)
     errors = request_errors.get()
-    if errors is not None and friendly not in errors:
+    if friendly and errors is not None and friendly not in errors:
         errors.append(friendly)
 
 

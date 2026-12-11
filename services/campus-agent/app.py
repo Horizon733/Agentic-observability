@@ -8,6 +8,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from google.adk.agents.run_config import RunConfig
 from google.genai import types
 from pydantic import BaseModel
 from qdrant_client.http.exceptions import UnexpectedResponse
@@ -15,6 +16,7 @@ from qdrant_client.http.exceptions import UnexpectedResponse
 from agent import memory_service, runner, session_service
 from config import (FAQ_COLLECTION, LLM_API_KEY, LLM_MODEL, LLM_PROVIDER, TOOLS_MCP_URL, log,
                     report_error, request_errors)
+from guards import MAX_LLM_CALLS, check_user_message
 from rag import QDRANT_TARGET, qdrant
 
 APP = "campus"
@@ -78,6 +80,9 @@ def llm_error(e: Exception) -> None:
     if "AuthenticationError" in text or "401" in text or "API key" in text or "API_KEY_INVALID" in text:
         report_error("LLM_AUTH_FAILED", "My language model rejected our API key, so I can't answer right now.",
                      dependency="llm", provider=LLM_PROVIDER, detail=text)
+    elif "LlmCallsLimitExceeded" in text:
+        report_error("AGENT_LOOP", "I repeated the same lookup too many times, so I stopped searching early.",
+                     dependency="campus-agent", limit=MAX_LLM_CALLS, detail=text)
     elif "RateLimit" in text or "429" in text:
         report_error("LLM_RATE_LIMITED", "The language model is rate-limiting us. Please try again in a minute.",
                      dependency="llm", provider=LLM_PROVIDER, detail=text)
@@ -92,10 +97,13 @@ async def chat(body: ChatIn):
     request_errors.set([])
     await get_or_create_session(body.student_id, body.session_id)
 
+    check_user_message(body.student_id, body.message)   # logs a direct prompt-injection attempt
+
     answer, calls, responses, tokens = "", {}, {}, 0
     try:
         message = types.Content(role="user", parts=[types.Part(text=body.message)])
-        async for event in runner.run_async(user_id=body.student_id, session_id=body.session_id, new_message=message):
+        async for event in runner.run_async(user_id=body.student_id, session_id=body.session_id, new_message=message,
+                                            run_config=RunConfig(max_llm_calls=MAX_LLM_CALLS)):
             if event.usage_metadata and event.usage_metadata.total_token_count:
                 tokens += event.usage_metadata.total_token_count   # LLM tokens used (rate limits!)
             for fc in event.get_function_calls():

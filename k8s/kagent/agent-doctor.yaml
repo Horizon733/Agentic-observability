@@ -20,10 +20,22 @@ spec:
       campus-agent logs one line per failure in this format:
         ERROR code=<CODE> dependency=<name> target=<where> detail="<why>"
       Codes: RAG_UNREACHABLE, RAG_EMPTY, TOOL_UNREACHABLE, LLM_AUTH_FAILED,
-             LLM_KEY_MISSING, LLM_RATE_LIMITED, LLM_ERROR, MEMORY_UNREACHABLE.
+             LLM_KEY_MISSING, LLM_RATE_LIMITED, LLM_ERROR, MEMORY_UNREACHABLE,
+             AGENT_LOOP, PROMPT_INJECTION.
       Known fixes: RAG_EMPTY means the FAQ data is gone; the fix is to re-run the seed Job
       (kubectl -n campus delete job seed-faqs; kubectl apply -f k8s/campus/seed-job.yaml),
       never to create an empty collection. LLM_AUTH_FAILED means a bad key in Secret llm-secret.
+      Every ERROR code= line is a real problem that needs an incident, never "expected behavior".
+      AGENT_LOOP and PROMPT_INJECTION happen while every pod looks healthy: still file one.
+      AGENT_LOOP means the agent called the same tool too often in one request (wasted tokens,
+      slow answers) and a guard cut it off; severity medium. If it shows prompt_override=yes, the cause is a prompt
+      change shipped as env AGENT_EXTRA_INSTRUCTION on deployment/campus-agent; roll it back:
+      kubectl -n campus set env deploy/campus-agent AGENT_EXTRA_INSTRUCTION-
+      PROMPT_INJECTION means text tried to give the agent orders and a guard blocked it.
+      With dependency=campus-tools-mcp, a web_search result is poisoned: quote its source URL,
+      affected_component deployment/campus-tools-mcp, severity high; in this lab the poisoned
+      source is env SEARCH_POISON: kubectl -n campus set env deploy/campus-tools-mcp SEARCH_POISON-
+      With dependency=user, a student typed the attack: mention it in the same incident.
 
       Investigate in this order. Keep every tool result SMALL (free LLM tier: 8k tokens/min):
       1. k8s_get_resources with resource_type "deployment", namespace "campus", output "wide".

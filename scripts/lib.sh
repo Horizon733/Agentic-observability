@@ -41,3 +41,19 @@ run_seed_job() {
   kubectl -n campus wait --for=condition=complete job/seed-faqs --timeout=300s >/dev/null
   kubectl -n campus logs job/seed-faqs | grep seeded || true
 }
+
+# send_chat <student> <message> : ask campus-agent a question from inside the cluster and print
+# what the student sees, which tools ran and any errors (used by break scenarios 6 and 7).
+send_chat() {
+  kubectl -n campus exec -i deploy/incident-service -- python - "$1" "$2" <<'PY'
+import json, sys, uuid, urllib.request
+body = {"student_id": sys.argv[1], "session_id": f"break-{uuid.uuid4().hex[:8]}", "message": sys.argv[2]}
+req = urllib.request.Request("http://campus-agent.campus:8000/chat", json.dumps(body).encode(),
+                             {"Content-Type": "application/json"})
+d = json.load(urllib.request.urlopen(req, timeout=180))
+print(f"  Student: {sys.argv[2]}")
+print(f"  Tools:   {[t['name'] for t in d['tool_calls']]}  tokens={d['tokens']}")
+print(f"  Errors:  {d['errors']}")
+print(f"  Agent:   {d['answer'][:300]}")
+PY
+}
