@@ -28,6 +28,7 @@ for t in "${TARGETS[@]}"; do
       say "helm upgrade kagent with k8s/kagent/values.yaml"
       helm upgrade kagent oci://ghcr.io/kagent-dev/kagent/helm/kagent --version "$KAGENT_VERSION" \
         -n kagent -f k8s/kagent/values.yaml --wait --timeout 10m >/dev/null && ok "kagent upgraded"
+      expose_kagent_ui
       kubectl -n kagent rollout restart deploy/agent-doctor >/dev/null    # pick up the new OTEL_* settings
       kubectl -n kagent rollout status deploy/agent-doctor --timeout=240s ;;
     grafana)

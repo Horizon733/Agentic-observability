@@ -52,6 +52,14 @@ ui_hint() {
   else ok "$1: kubectl -n $3 port-forward svc/$4 $2:$5   then open http://localhost:$2"; fi
 }
 
+# The kagent chart has no nodePort setting and every helm upgrade resets the Service to ClusterIP,
+# so call this after each install or upgrade to keep http://localhost:8082 working.
+expose_kagent_ui() {
+  kubectl -n kagent patch svc kagent-ui --type merge \
+  -p '{"spec":{"type":"NodePort","ports":[{"name":"ui","port":8080,"targetPort":8080,"nodePort":30882}]}}' >/dev/null \
+  && ok "kagent UI exposed on localhost:8082" || bad "could not expose kagent UI (kubectl -n kagent port-forward svc/kagent-ui 8082:8080)"
+}
+
 run_seed_job() {
   kubectl -n campus delete job seed-faqs --ignore-not-found >/dev/null
   kubectl apply -f k8s/campus/seed-job.yaml >/dev/null
