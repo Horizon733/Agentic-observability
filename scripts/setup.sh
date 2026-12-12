@@ -41,9 +41,7 @@ helm upgrade --install kagent-crds oci://ghcr.io/kagent-dev/kagent/helm/kagent-c
   --version "$KAGENT_VERSION" -n kagent --create-namespace --wait >/dev/null && ok "kagent CRDs"
 helm upgrade --install kagent oci://ghcr.io/kagent-dev/kagent/helm/kagent \
   --version "$KAGENT_VERSION" -n kagent -f k8s/kagent/values.yaml --wait --timeout 10m >/dev/null && ok "kagent"
-kubectl -n kagent patch svc kagent-ui --type merge \
-  -p '{"spec":{"type":"NodePort","ports":[{"name":"ui","port":8080,"targetPort":8080,"nodePort":30882}]}}' >/dev/null \
-  && ok "kagent UI exposed on localhost:8082" || bad "could not expose kagent UI (use port-forward below)"
+expose_kagent_ui
 
 step "8/8 Creating agent-doctor"
 EFFORT_SED="s|^    reasoningEffort: .*|    reasoningEffort: $LLM_REASONING_EFFORT|"; [ -n "$LLM_REASONING_EFFORT" ] || EFFORT_SED="/reasoningEffort:/d"
