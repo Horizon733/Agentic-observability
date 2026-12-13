@@ -25,7 +25,9 @@ spec:
             - {name: QDRANT_URL, value: "http://qdrant.campus:6333"}
             - {name: TOOLS_MCP_URL, value: "http://campus-tools-mcp.campus:8001/mcp"}
             - {name: SESSION_DB_URL, value: "sqlite+aiosqlite:////data/sessions.db"}
-            # TODO(M2): send traces, metrics and logs to the OpenTelemetry Collector (OTLP over HTTP, port 4318)
+            # [M2] send traces, metrics and logs to the OpenTelemetry Collector (OTLP over HTTP, port 4318)
+            - {name: OTEL_SERVICE_NAME, value: campus-agent}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability:4318"}
           ports:
             - containerPort: 8000
           # [M1] tell Kubernetes when the agent is up (startup + readiness probes on /livez) and cap its memory
