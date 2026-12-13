@@ -14,7 +14,18 @@ data:
         type: prometheus
         url: http://prometheus.observability:9090
         isDefault: true
-      # TODO(M5): add Loki (http://loki.observability:3100) and turn each log line's trace_id into a link to the Jaeger UI
+      # [M5] add Loki (http://loki.observability:3100) and turn each log line's trace_id into a link to the Jaeger UI
+      - name: Loki
+        uid: loki
+        type: loki
+        url: http://loki.observability:3100
+        jsonData:
+          derivedFields:
+            - name: trace_id
+              matcherType: label           # OTLP logs keep trace_id as structured metadata
+              matcherRegex: trace_id
+              url: "http://localhost:16686/trace/$${__value.raw}"   # opens the trace in Jaeger ($$ = a literal $)
+              urlDisplayLabel: Open trace
 ---
 apiVersion: v1
 kind: ConfigMap
