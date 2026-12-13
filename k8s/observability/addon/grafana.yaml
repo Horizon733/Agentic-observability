@@ -370,7 +370,7 @@ spec:
             periodSeconds: 5
           resources:
             requests: {memory: 96Mi, cpu: 25m}
-            limits: {memory: 320Mi}
+            limits: {memory: 512Mi}
           volumeMounts:
             - {name: datasources, mountPath: /etc/grafana/provisioning/datasources}
             - {name: dashboards, mountPath: /etc/grafana/provisioning/dashboards/provider.yaml, subPath: provider.yaml}
