@@ -29,8 +29,8 @@ data:
         traces:
           receivers: [otlp]
           processors: [memory_limiter, batch]
-          # [M2] export traces to Jaeger (the otlp_grpc/jaeger exporter above) instead of the debug log
-          exporters: [otlp_grpc/jaeger]
+          # TODO(M2): export traces to Jaeger (the otlp_grpc/jaeger exporter above) instead of the debug log
+          exporters: [debug]
         # Metrics and logs are accepted but only counted in the collector's log.
         # The optional Grafana add-on (k8s/observability/addon/) sends them to Prometheus and Loki.
         metrics:

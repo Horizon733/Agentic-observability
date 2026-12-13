@@ -39,10 +39,10 @@ data:
         metrics:
           receivers: [otlp]
           processors: [memory_limiter, batch]
-          # [M5] send metrics to Prometheus (otlp_http/prometheus)
-          exporters: [otlp_http/prometheus]
+          # TODO(M5): send metrics to Prometheus (otlp_http/prometheus)
+          exporters: [debug]
         logs:
           receivers: [otlp]
           processors: [memory_limiter, batch]
-          # [M5] send logs to Loki (otlp_http/loki)
-          exporters: [otlp_http/loki]
+          # TODO(M5): send logs to Loki (otlp_http/loki)
+          exporters: [debug]
