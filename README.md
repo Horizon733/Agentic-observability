@@ -235,7 +235,7 @@ at every step.
 | seed-faqs Job (short-lived) | 384Mi / 1Gi |
 | kagent controller / UI / Postgres / tools / agent-doctor | 128Mi/384Mi, 128Mi/512Mi, 128Mi/384Mi, 96Mi/256Mi, 96Mi/256Mi |
 | otel-collector / jaeger | 64Mi/160Mi, 64Mi/256Mi |
-| add-on: prometheus / loki / grafana | 96Mi/384Mi, 96Mi/384Mi, 96Mi/320Mi |
+| add-on: prometheus / loki / grafana | 96Mi/384Mi, 96Mi/384Mi, 96Mi/512Mi |
 
 `docker stats` shows the total: the `campus-control-plane` container is the whole cluster (about 3.3 GiB with the Grafana add-on).
 
