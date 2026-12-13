@@ -6,6 +6,7 @@ ADK also passes the trace context to campus-tools-mcp inside each MCP call, so o
 is one trace across both services."""
 import logging
 import os
+import socket
 
 from opentelemetry import trace
 
@@ -16,6 +17,8 @@ def setup(service: str) -> bool:
     if not os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"):
         return False
     os.environ.setdefault("OTEL_SERVICE_NAME", service)
+    # one metric series per pod, so counters that restart at 0 in a new pod don't mix with the old pod's
+    os.environ.setdefault("OTEL_RESOURCE_ATTRIBUTES", f"service.instance.id={socket.gethostname()}")
     from google.adk.telemetry.setup import maybe_set_otel_providers
     from opentelemetry._logs import get_logger_provider
     from opentelemetry.sdk._logs import LoggingHandler
